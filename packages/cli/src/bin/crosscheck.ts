@@ -1,4 +1,7 @@
 #!/usr/bin/env bun
+// First, before any module that reads an argument or starts a process (config/start-dir.ts).
+import "@crosscheck/connector-core/config/leave-start-dir.ts";
+import { enterStartDir, startDir } from "@crosscheck/connector-core/config/start-dir.ts";
 import { EXIT_FAIL, EXIT_OK, STDIN_TIMEOUT_MS } from "@crosscheck/connector-core/constants.ts";
 import {
   isHookName,
@@ -73,7 +76,7 @@ const main = async (): Promise<void> => {
   // An MCP server's stdin stays open for the life of the session BY DESIGN —
   // that is the transport — so the bounded read would end it after one second.
   if (command === "mcp") {
-    process.exit(await runMcpServer(process.env, process.cwd()));
+    process.exit(await runMcpServer(process.env, startDir()));
   }
 
   // Cursor IDE hooks (packages/connector-cursor; fronted from packages/cli
@@ -149,6 +152,7 @@ const main = async (): Promise<void> => {
     }
     try {
       const { startServer } = await import("@crosscheck/server");
+      enterStartDir();
       await startServer();
       return;
     } catch (error) {
@@ -159,7 +163,8 @@ const main = async (): Promise<void> => {
     }
   }
 
-  const result = await runCli(argv, process.env, process.cwd());
+  enterStartDir();
+  const result = await runCli(argv, process.env, startDir());
   process.stdout.write(result.stdout);
   process.exit(result.exitCode);
 };

@@ -21,6 +21,7 @@ import { resolveRepoIdentity } from "@crosscheck/connector-core/git/repo-identit
 import { mergeMcpConfig } from "@crosscheck/connector-core/config/mcp-config.ts";
 import {
   isVersionManagerPath,
+  pinnedPrefixOf,
   realpathOrSelf,
   resolveCommandPrefix,
   resolveLauncher as resolveLauncherWithEntry,
@@ -273,7 +274,7 @@ export const runInit = async (
     ...(launcher.kind === "bare" &&
     isVersionManagerPath(await realpathOrSelf(launcher.path))
       ? [
-          `note: ${launcher.path} resolves through a node version manager — the hooks' bare \`crosscheck\` disappears on \`nvm use\` or a runtime upgrade; pin it with ${INIT_COMMAND_PREFIX_FLAG} "<bun> <entry>" if you switch versions`,
+          `note: ${launcher.path} resolves through a node version manager — the hooks' bare \`crosscheck\` disappears on \`nvm use\` or a runtime upgrade; pin it with ${INIT_COMMAND_PREFIX_FLAG} "${await pinnedPrefixOf(launcher.path)}" if you switch versions`,
         ]
       : []),
     ...(launcher.kind === "entry"

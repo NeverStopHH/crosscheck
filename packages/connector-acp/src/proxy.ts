@@ -45,7 +45,7 @@ import type { ChildProcess } from "node:child_process";
 import { accessSync, constants as fsConstants } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { Writable } from "node:stream";
 
 import { EXIT_FAIL, EXIT_OK, EXIT_USAGE } from "@crosscheck/connector-core/constants.ts";
@@ -53,6 +53,7 @@ import type { Env } from "@crosscheck/connector-core/config/paths.ts";
 import { crosscheckHome } from "@crosscheck/connector-core/kit.ts";
 
 import { isDisabled } from "@crosscheck/connector-core/config/config.ts";
+import { startDir } from "@crosscheck/connector-core/config/start-dir.ts";
 
 import { createAcpCapture } from "./capture/engine.ts";
 import type { AcpCapture } from "./capture/engine.ts";
@@ -269,13 +270,13 @@ const watchChildEnd = (child: ChildProcess): Promise<ChildEnd> =>
 const isSpawnable = (command: string): boolean => {
   if (command.includes("/")) {
     try {
-      accessSync(command, fsConstants.X_OK);
+      accessSync(resolve(startDir(), command), fsConstants.X_OK);
       return true;
     } catch {
       return false;
     }
   }
-  return Bun.which(command) !== null;
+  return Bun.which(command, { cwd: startDir() }) !== null;
 };
 
 export const runAcpProxy = async (
@@ -291,7 +292,7 @@ export const runAcpProxy = async (
 
   const logger = await createAcpLogger(crosscheckHome(env), process.pid);
   const recorder =
-    parsed.recordPath === undefined ? null : createAcpRecorder(parsed.recordPath);
+    parsed.recordPath === undefined ? null : createAcpRecorder(resolve(startDir(), parsed.recordPath));
   // Block 5: injection is active unless the operator said --no-inject or the
   // whole connector is disabled. When it is NOT active, no injection module
   // touches the wire at all — the c2a path below stays the Block-3 chunk
@@ -390,7 +391,8 @@ const wireAndRun = async (
   const child = spawn(
     "/bin/sh",
     ["-c", SHELL_EXEC_SCRIPT(a2cPath, errPath), executable, ...agentArgs],
-    { stdio: ["pipe", "ignore", "ignore"] },
+    // The agent works in the project; this process and its reader threads stay out of it (core config/start-dir.ts).
+    { stdio: ["pipe", "ignore", "ignore"], cwd: startDir() },
   );
   resources.child = child;
   const childEnd = watchChildEnd(child);

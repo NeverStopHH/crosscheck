@@ -9,9 +9,10 @@
  * caller's entry path — core cannot know which bin is running (the Claude
  * CLI passes its own entry module's path; the ACP proxy passes `Bun.main`).
  */
-import { sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { realpath } from "node:fs/promises";
 
+import { STARTED_IN_ARG, START_DIR_FLAG } from "./start-dir.ts";
 import type { Env } from "./paths.ts";
 import type { McpServerEntry } from "./mcp-config.ts";
 
@@ -88,6 +89,13 @@ export const isVersionManagerPath = (path: string): boolean => {
     hasPair("installs", "nodejs")
   );
 };
+
+/**
+ * What `--command-prefix` is given to keep a version manager's `crosscheck` across `nvm use`: that version's own node and
+ * the package's bin, both by path. The bin starts bun as every other start of it does.
+ */
+export const pinnedPrefixOf = async (launcherPath: string): Promise<string> =>
+  `${shellQuote(join(dirname(launcherPath), "node"))} ${shellQuote(await realpathOrSelf(launcherPath))}`;
 
 /** Symlinks (npm's .bin) resolved so the cache test sees the real location. */
 export const realpathOrSelf = async (path: string): Promise<string> => {
@@ -203,7 +211,8 @@ export const resolveCommandPrefix = (launcher: UsableLauncher): string => {
     case "bare":
       return "crosscheck";
     case "entry":
-      return `${shellQuote(launcher.runtime)} ${shellQuote(launcher.entry)}`;
+      // A hook needs no folder: its payload names the project (config/start-dir.ts).
+      return `${shellQuote(launcher.runtime)} ${START_DIR_FLAG} ${shellQuote(launcher.entry)}`;
   }
 };
 
@@ -229,8 +238,9 @@ export const resolveMcpLauncher = (launcher: UsableLauncher): McpServerEntry => 
     case "entry":
       return {
         type: "stdio",
-        command: launcher.runtime,
-        args: [launcher.entry, "mcp"],
+        // Out of the project before bun starts, with the project handed over (config/start-dir.ts).
+        command: "/bin/sh",
+        args: ["-c", `cx_dir=$(pwd -P; printf .) && exec ${resolveCommandPrefix(launcher)} "${STARTED_IN_ARG}\${cx_dir%??}" mcp`],
       };
   }
 };

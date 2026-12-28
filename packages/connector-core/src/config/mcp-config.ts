@@ -69,6 +69,17 @@ export const isOwnedMcpEntry = (entry: unknown): boolean => {
   );
 };
 
+/**
+ * Whether a start's own words run bun in the project (0.10.1): bun, or crosscheck's entry by path, with no start in `/`.
+ * The one form an upgrade of the package cannot change, because it never reaches a line of the package first; `init`
+ * renews it, and doctor FAILs on it until then.
+ */
+export const isStartByPath = (words: string): boolean => {
+  const tokens = words.split(/\s+/).map((token) => token.replace(/^["'(]+|["')]+$/g, ""));
+  const startsBun = tokens.some((token) => token === "--bun" || /(?:^|\/)bun$/.test(token) || /(?:^|\/)crosscheck\.[cm]?ts$/.test(token));
+  return startsBun && !/--cwd=\/(?:\s|$)|\bcd \/ (?:&&|;)/.test(words);
+};
+
 /** Pure: takes the parsed config, returns a new object. Never mutates. */
 export const mergeMcpConfig = (
   existing: Record<string, unknown>,
