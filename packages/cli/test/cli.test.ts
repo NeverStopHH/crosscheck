@@ -223,7 +223,7 @@ describe("crosscheck init", () => {
     await mkdir(binDir, { recursive: true });
     await writeFile(
       join(binDir, "crosscheck"),
-      '#!/bin/sh\necho "crosscheck 0.10.0"\n',
+      '#!/bin/sh\necho "crosscheck 0.10.1"\n',
       "utf8",
     );
     await chmod(join(binDir, "crosscheck"), 0o755);
