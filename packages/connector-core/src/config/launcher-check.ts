@@ -24,10 +24,12 @@
 import { isAbsolute } from "node:path";
 
 import type { Env } from "./paths.ts";
+import { isStartByPath } from "./mcp-config.ts";
 import {
   isEphemeralInstallPath,
   isOwnCrosscheckBin,
   isVersionManagerPath,
+  pinnedPrefixOf,
   realpathOrSelf,
 } from "./launcher.ts";
 
@@ -105,7 +107,7 @@ export const checkLauncherCommand = async (
     if (isVersionManagerPath(real)) {
       return health(
         "WARN",
-        `${hit} resolves through a node version manager (${real}) — it disappears on \`nvm use\` or a runtime upgrade and every hook then exits 127; pin it with \`crosscheck init --global --command-prefix "<bun> <entry>"\`, or rerun crosscheck init --global after switching versions`,
+        `${hit} resolves through a node version manager (${real}) — it disappears on \`nvm use\` or a runtime upgrade and every hook then exits 127; pin it with \`crosscheck init --global --command-prefix "${await pinnedPrefixOf(hit)}"\`, or rerun crosscheck init --global after switching versions`,
       );
     }
     return health("PASS", hit);
@@ -130,6 +132,9 @@ export const checkLauncherCommand = async (
         `${token} sits in a package-runner cache — it dies on cache eviction; install permanently and rerun crosscheck init`,
       );
     }
+  }
+  if (isStartByPath(launcherTokens.join(" "))) {
+    return health("FAIL", `${launcherTokens.join(" ")} starts bun in the project — the "start by path" line names the init that renews it`);
   }
   return absoluteTokens.length > 0
     ? health("PASS", launcherTokens.join(" "))

@@ -17,7 +17,7 @@
  * to that while costing nothing.
  */
 import type { Env } from "@crosscheck/connector-core/config/paths.ts";
-import { resolveLauncher } from "@crosscheck/connector-core/config/launcher.ts";
+import { resolveLauncher, resolveMcpLauncher } from "@crosscheck/connector-core/config/launcher.ts";
 
 import { MCP_SERVER_NAME } from "@crosscheck/connector-core/constants.ts";
 
@@ -71,15 +71,10 @@ export const resolveAcpMcpServer = async (
           env: [],
         },
       };
-    case "entry":
-      return {
-        kind: "entry",
-        entry: {
-          name: MCP_SERVER_NAME,
-          command: launcher.runtime,
-          args: [launcher.entry, "mcp"],
-          env: [],
-        },
-      };
+    case "entry": {
+      // The entry init writes, taken from the core: it starts outside the project (config/start-dir.ts).
+      const { command, args } = resolveMcpLauncher(launcher);
+      return { kind: "entry", entry: { name: MCP_SERVER_NAME, command, args, env: [] } };
+    }
   }
 };

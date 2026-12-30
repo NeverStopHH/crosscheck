@@ -1,6 +1,6 @@
 import { readdir, readlink, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, join, relative } from "node:path";
+import { basename, join, relative, resolve } from "node:path";
 import { z } from "zod";
 import type { SessionEventRetentionMode } from "@crosscheck/schema";
 
@@ -214,6 +214,8 @@ import type {
 import { isOwnedMcpEntry } from "@crosscheck/connector-core/config/mcp-config.ts";
 import type { McpServerEntry } from "@crosscheck/connector-core/config/mcp-config.ts";
 import { claudeUserMcpPath, isOwnedCommand } from "@crosscheck/connector-claude";
+import { resolveMcpLauncher } from "@crosscheck/connector-core/config/launcher.ts";
+import { startsByPath } from "./doctor-start-by-path.ts";
 import {
   globalInstallChecks,
   ownedHookEntries,
@@ -1172,11 +1174,21 @@ const McpServerEntrySchema = z.looseObject({
   args: z.array(z.string()).default([]),
 });
 
+/**
+ * Whether a repository's `.mcp.json` entry is one this crosscheck's init writes (0.10.1): the file is shared content, and
+ * doctor starts nothing else it names. `crosscheck mcp`, or this bun and this install's own entry.
+ */
+const isEntryInitWrites = (entry: McpServerEntry): boolean =>
+  [
+    resolveMcpLauncher({ kind: "bare", path: "" }),
+    resolveMcpLauncher({ kind: "entry", runtime: process.execPath, entry: resolve(import.meta.dir, "..", "bin", "crosscheck.ts") }),
+  ].some((own) => own.command === entry.command && JSON.stringify(own.args) === JSON.stringify(entry.args));
+
 /** The entry an agent would actually launch: project scope first, then user. */
 const readRegisteredMcpEntry = async (
   repoRoot: string,
   env: Env,
-): Promise<McpServerEntry | null> => {
+): Promise<(McpServerEntry & { readonly isRepo: boolean }) | null> => {
   for (const path of [join(repoRoot, MCP_CONFIG_FILE), claudeUserMcpPath(env)]) {
     const servers = z
       .looseObject({ mcpServers: z.record(z.string(), z.unknown()).optional() })
@@ -1189,7 +1201,7 @@ const readRegisteredMcpEntry = async (
     }
     const parsed = McpServerEntrySchema.safeParse(raw);
     if (parsed.success) {
-      return { type: "stdio", command: parsed.data.command, args: parsed.data.args };
+      return { type: "stdio", command: parsed.data.command, args: parsed.data.args, isRepo: path === join(repoRoot, MCP_CONFIG_FILE) };
     }
   }
   return null;
@@ -1225,7 +1237,9 @@ const checkMcpUsable = async (
     probe:
       entry === null
         ? { kind: "not-probed", why: "no launchable entry found" }
-        : await probeMcpServer(entry, repoRoot),
+        : entry.isRepo && !isEntryInitWrites(entry)
+          ? { kind: "not-probed", why: "this repo's .mcp.json names a start crosscheck did not write here, and doctor runs no command a repository names" }
+          : await probeMcpServer(entry, "/"),
   });
 };
 
@@ -3475,6 +3489,7 @@ export const runDoctor = async (
   // install — lands in the early branch, and leaving the check out of it
   // would silence the one place it exists for.
   const globalWiring = await readGlobalWiring(env);
+  const startChecks = (await startsByPath(identity?.root ?? null, env)).map((detail) => check("FAIL", "start by path", detail));
   if (config === null || identity === null) {
     // The MCP checks belong in THIS branch too, and leaving them out was the
     // first version's bug: a developer with no key would have been told the hub
@@ -3483,6 +3498,7 @@ export const runDoctor = async (
     return summarize([
       configCheck,
       identityCheck,
+      ...startChecks,
       ...workspaceChecks,
       ...globalInstallChecks(
         globalWiring,
@@ -3759,6 +3775,7 @@ export const runDoctor = async (
   return summarize([
     configCheck,
     identityCheck,
+    ...startChecks,
     ...workspaceChecks,
     ...globalInstallChecks(
       globalWiring,

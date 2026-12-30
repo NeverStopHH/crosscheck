@@ -208,6 +208,16 @@ const exists = async (path: string): Promise<boolean> => {
 };
 
 describe("packed npm tarball", () => {
+  test("npm refuses it on Windows, where its command cannot start, and nowhere else", async () => {
+    const installed = await getInstalled();
+    if (!installed.ok) {
+      return warnSkip(installed.reason);
+    }
+    // The packed manifest is what npm's platform check reads, before it replaces an older version.
+    const manifest = JSON.parse(await readFile(join(installed.packageDir, "package.json"), "utf8")) as { readonly os?: unknown };
+    expect(manifest.os).toEqual(["!win32"]);
+  }, SETUP_TIMEOUT_MS);
+
   test("ships every runtime asset and both licenses, and nothing else", async () => {
     // Arrange
     const installed = await getInstalled();

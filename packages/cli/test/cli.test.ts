@@ -165,11 +165,13 @@ describe("crosscheck init", () => {
     expect(result.exitCode).toBe(0);
     const raw = await readFile(settingsPath, "utf8");
     expect(raw).not.toContain("@crosscheck/cli");
-    const [runtime, script, ...rest] = hookCommand(
+    const [runtime, startDir, script, ...rest] = hookCommand(
       JSON.parse(raw),
       "SessionStart",
     ).split(" ");
     expect(rest).toEqual(["hook", "session-start"]);
+    // Bun starts outside the project folder (config/start-dir.ts, 0.10.1).
+    expect(startDir).toBe("--cwd=/");
     expect(isAbsolute(unquote(runtime ?? ""))).toBe(true);
     expect(isAbsolute(unquote(script ?? ""))).toBe(true);
     expect(await Bun.file(unquote(runtime ?? "")).exists()).toBe(true);
@@ -221,7 +223,7 @@ describe("crosscheck init", () => {
     await mkdir(binDir, { recursive: true });
     await writeFile(
       join(binDir, "crosscheck"),
-      '#!/bin/sh\necho "crosscheck 0.10.0"\n',
+      '#!/bin/sh\necho "crosscheck 0.10.1"\n',
       "utf8",
     );
     await chmod(join(binDir, "crosscheck"), 0o755);

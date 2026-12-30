@@ -1,12 +1,21 @@
-#!/usr/bin/env node
+#!/usr/bin/env sh
+':' //; d=$(pwd -P 2>/dev/null; printf .); d=${d%??}; case $d in /*) ;; *) d=/ ;; esac; case $0 in /*|?:*) f=$0 ;; *) f=$d/$0 ;; esac; cd / && exec node "$f" "--started-in=$d" "$@"; exit 126
 "use strict";
 /*
- * The published `crosscheck` bin: a plain-CommonJS launcher any Node >= 18 can
- * run, because npx invokes bins with Node and the real CLI is TypeScript that
- * only Bun executes. Three paths, in order:
+ * The published `crosscheck` bin, read twice. A SHELL READS THE SECOND LINE
+ * AND NO MORE (to JavaScript that line is a string and a comment): it goes to
+ * `/`, hands the folder it was started in over as the first argument, and
+ * starts node on this same file, outside the project, whatever `node` is on
+ * this machine: Node, or Bun under that name, as in Bun's own container images
+ * and under bunx. The dot keeps a line end at the end of a folder's name, which
+ * `$(...)` drops. `sh` by name, not by path: npm's Windows wrapper starts the
+ * program this line names, with a path that begins with a drive letter.
+ *
+ * The rest is a plain-CommonJS launcher any Node >= 18 can run; the real CLI is
+ * TypeScript that only Bun executes. Three paths, in order:
  *
  *   1. Already under Bun (`bunx --bun crosscheck-hub`, or bun ran this file):
- *      import the TS entry in-process — no second process, no PATH probing.
+ *      start the TS entry in a bun of its own all the same, that very bun.
  *   2. Under Node with bun findable (PATH, then ~/.bun/bin — the default
  *      install location, which login-shell-less environments omit from PATH):
  *      re-exec the TS entry under bun, stdio inherited, signals forwarded.
@@ -35,19 +44,33 @@ const ENTRY = path.join(
 /* BSD sysexits EX_SOFTWARE: an internal failure that is not the child's. */
 const EXIT_INTERNAL = 70;
 
-if (process.versions.bun !== undefined) {
-  import(ENTRY).catch(function (error) {
-    console.error(
-      "crosscheck failed to start: " +
-        (error && error.message ? error.message : String(error)),
-    );
-    process.exit(EXIT_INTERNAL);
-  });
-} else {
+/*
+ * BUN IS STARTED OUTSIDE THE PROJECT (0.10.1; connector-core config/start-dir.ts),
+ * so that no project file influences it: in `/`, with the folder as the entry's
+ * first argument. The second line hands it over; only a person who starts this
+ * file with node does not, and a folder that is gone is answered with `/`.
+ */
+const START_DIR = "/";
+const FOLDER_FLAG = "--started-in=";
+const cwdOrRoot = function () {
+  try {
+    return process.cwd();
+  } catch (_) {
+    return START_DIR;
+  }
+};
+const isHandedOver = (process.argv[2] || "").indexOf(FOLDER_FLAG) === 0;
+const FOLDER_ARG = isHandedOver ? process.argv[2] : FOLDER_FLAG + cwdOrRoot();
+const COMMAND_ARGS = process.argv.slice(isHandedOver ? 3 : 2);
+
+{
   const { spawn } = require("node:child_process");
   const { homedir } = require("node:os");
 
-  const CANDIDATES = ["bun", path.join(homedir(), ".bun", "bin", "bun")];
+  const CANDIDATES = (process.versions.bun === undefined ? [] : [process.execPath]).concat([
+    "bun",
+    path.join(homedir(), ".bun", "bin", "bun"),
+  ]);
 
   /*
    * Forward what a terminal or supervisor sends, so killing the npx wrapper
@@ -80,8 +103,8 @@ if (process.versions.bun !== undefined) {
     }
     const current = spawn(
       CANDIDATES[index],
-      [ENTRY].concat(process.argv.slice(2)),
-      { stdio: "inherit" },
+      ["--cwd=" + START_DIR, ENTRY, FOLDER_ARG].concat(COMMAND_ARGS),
+      { stdio: "inherit", cwd: START_DIR },
     );
     child = current;
     let retried = false;

@@ -226,6 +226,9 @@ const buildManifest = (
   // (presence, not version) and says how to install it instead of
   // stack-tracing; the version floor below is advisory metadata only.
   engines: { node: ">=18", bun: ">=1.3.0" },
+  // The bin starts with a POSIX shell. On Windows npm refuses the install and leaves an older version in place, rather
+  // than put a command there that cannot start; WSL is Linux to npm.
+  os: ["!win32"],
   exports: {
     // The ROOT surface is packages/cli's index: `runCli`/`CliResult` PLUS a
     // wholesale re-export of connector-claude — a strict superset of the

@@ -210,7 +210,10 @@ describe("crosscheck init writes .mcp.json", () => {
       args: string[];
     };
     expect(entry.command.startsWith("/")).toBe(true);
-    expect(await Bun.file(entry.args[0] ?? "").exists()).toBe(true);
+    // The start names it behind the step out of the project (config/start-dir.ts, 0.10.1).
+    const script = /exec \S+ --cwd=\/ (\S+) "--started-in=\$\{cx_dir%\?\?\}" mcp$/u.exec(entry.args[1] ?? "")?.[1] ?? "";
+    expect(script.startsWith("/")).toBe(true);
+    expect(await Bun.file(script).exists()).toBe(true);
   });
 
   test("says what it wrote, so a developer knows to commit it", async () => {

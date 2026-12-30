@@ -276,8 +276,11 @@ describe("write point 1: the mcpServers append (§2.5)", () => {
     expect(replaced.params.mcpServers[0]).toEqual(userEntry);
     const own = replaced.params.mcpServers[1];
     expect(own?.name).toBe("crosscheck");
-    expect(own?.command).toBe(process.execPath);
-    expect(own?.args).toEqual([BIN_PATH, "mcp"]);
+    // The entry init writes: this bun and this entry, started outside the project (core config/start-dir.ts, 0.10.1).
+    expect(own?.command).toBe("/bin/sh");
+    expect(own?.args[0]).toBe("-c");
+    expect(own?.args[1]).toContain(`exec ${process.execPath} --cwd=/ ${BIN_PATH} "--started-in=`);
+    expect(own?.args[1]).toEndWith('" mcp');
   });
 
   test("session/load gets the same append", async () => {

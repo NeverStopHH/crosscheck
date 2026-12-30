@@ -8,7 +8,7 @@
  * the per-context counts the briefing needs to tell a real investigation from
  * a session that started and did nothing (audit row M15-rest).
  */
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { sql } from "drizzle-orm";
 
 import { WORK_CONTEXT_LIST_MAX } from "../src/constants.ts";
@@ -25,6 +25,19 @@ import {
 import type { HarnessWithSession } from "./helpers.ts";
 
 const REPO_QUERY = "/api/work-contexts?repo=github.com%2Facme%2Fapi";
+
+/**
+ * Two wall clocks either side of 2026-10-19T09:00Z: the harness hub runs
+ * on a fake clock fixed at TEST_START_ISO, so its `since=14d` starts at
+ * 2026-07-10T09:00Z, and a row planted at the database's `now() - 101 days`
+ * lands inside that window from that wall-clock instant on.
+ */
+const WALL_CLOCKS: [string][] = [["2026-10-19T08:59:00.000Z"], ["2026-10-19T09:01:00.000Z"]];
+
+// A test that pinned the wall clock hands the next one the real clock back.
+afterEach(() => {
+  setSystemTime();
+});
 
 interface ListEntry {
   readonly id: string;
@@ -271,7 +284,7 @@ describe("GET /api/work-contexts is bounded", () => {
     expect(rows[1]?.id).toBe("wc_mike_only");
   });
 
-  test("the window is in the WHERE because the rank is computed after it", async () => {
+  test.each(WALL_CLOCKS)("the window is in the WHERE because the rank is computed after it (wall clock %s)", async (wall) => {
     // What `since` really buys, measured rather than argued. Under a flat
     // freshest-first cut it bought nothing but bytes: every out-of-window row
     // sorts BELOW every in-window one, so the freshest 200 of all time
@@ -280,7 +293,16 @@ describe("GET /api/work-contexts is bounded", () => {
     // over whatever the WHERE left, so a teammate's 300 abandoned contexts
     // from three months ago take rank 2, 3, 4 … and spend the bound on rows
     // the reader then throws away.
+    //
+    // ONE CLOCK: the hub measures `since` from its own clock (the harness's
+    // fake one), so every row below is planted relative to that clock and the
+    // reader's cutoff is taken from it too — never from the wall or the
+    // database's now(), which run three months later and moved Ken's
+    // "abandoned" rows into the window by the time of day.
+    setSystemTime(new Date(wall));
     const setup = await createHarnessWithSession();
+    const hubNow = setup.harness.clock.now();
+    const hubNowIso = hubNow.toISOString();
     const busy = await addTestDeveloperWithSession(
       setup.harness,
       "Ken",
@@ -301,8 +323,8 @@ describe("GET /api/work-contexts is bounded", () => {
       ),
     );
     await setup.harness.db.execute(sql`
-      UPDATE work_contexts SET created_at = now() - make_interval(mins => 2),
-                               updated_at = now() - make_interval(mins => 2)
+      UPDATE work_contexts SET created_at = ${hubNowIso}::timestamptz - make_interval(mins => 2),
+                               updated_at = ${hubNowIso}::timestamptz - make_interval(mins => 2)
        WHERE id = 'wc_ken_live'
     `);
     // Ken's abandoned contexts, all far outside the 14-day window: one full
@@ -313,8 +335,8 @@ describe("GET /api/work-contexts is bounded", () => {
       SELECT 'wc_ken_old_' || lpad(g::text, 4, '0'),
              'cc_33333333-4444-4555-8666-777777777777',
              'Abandoned ' || g, 'analyzing',
-             now() - make_interval(days => 100 + g),
-             now() - make_interval(days => 100 + g)
+             ${hubNowIso}::timestamptz - make_interval(days => 100 + g),
+             ${hubNowIso}::timestamptz - make_interval(days => 100 + g)
       FROM generate_series(1, ${abandoned}) g
     `);
     // Nick's live ones, all inside it, and more than the cap on their own —
@@ -329,13 +351,13 @@ describe("GET /api/work-contexts is bounded", () => {
       SELECT 'wc_nick_' || lpad(g::text, 4, '0'),
              (SELECT session_id FROM work_contexts WHERE id = ${WORK_CONTEXT_ID}),
              'Live ' || g, 'analyzing',
-             now() - make_interval(mins => 10 + g),
-             now() - make_interval(mins => 10 + g)
+             ${hubNowIso}::timestamptz - make_interval(mins => 10 + g),
+             ${hubNowIso}::timestamptz - make_interval(mins => 10 + g)
       FROM generate_series(1, ${WORK_CONTEXT_LIST_MAX + 100}) g
     `);
 
-    // Act: the reader's own filter, applied to both answers.
-    const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
+    // Act: the reader's own filter, applied to both answers, on the hub's clock.
+    const cutoff = hubNow.getTime() - 14 * 24 * 60 * 60 * 1000;
     const inWindow = (rows: readonly ListEntry[]): number =>
       rows.filter(
         (row) => new Date(row.updatedAt ?? row.createdAt).getTime() >= cutoff,

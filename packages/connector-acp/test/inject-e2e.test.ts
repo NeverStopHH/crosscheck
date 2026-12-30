@@ -226,7 +226,8 @@ describe("the injected conversation (connected repo, canned hub)", () => {
           .mcpServers;
         expect(servers).toHaveLength(1);
         expect(servers[0]?.name).toBe("crosscheck");
-        expect(servers[0]?.args.at(-1)).toBe("mcp");
+        // The last word of the last argument: with no crosscheck on PATH the entry is one shell line.
+        expect(servers[0]?.args.at(-1)).toMatch(/\bmcp$/u);
 
         const prompts = lines.filter((line) => line["method"] === "session/prompt");
         expect(prompts).toHaveLength(3);

@@ -6,3 +6,36 @@
 # A synthetic 16-hex clone key in the landing-fetch trigger test, read as a
 # generic API key. The test no longer writes it out; history keeps the line.
 a4ee67ce9c0ba9751b32742a7c08853b7c2307a0:packages/connector-core/test/landing-fetch-trigger.test.ts:generic-api-key:306
+#
+# The scan reads every branch the remote still holds, so findings in branches
+# that never reached main fail a pull request that has nothing to do with them.
+# Each line below was looked at on 2026-12-28 and is made up: commit ids and
+# topic keys spelled by hand in tests, a "lin_SECRET_123" that a test expects
+# back unchanged, `at7-…` markers of one acceptance run and its tests, the
+# public AAGUID of iCloud Keychain, and a file NAME shaped like an AWS key.
+40f948c181bdb52750eabe865844b168e96af2e0:docs/1.0/at7-results/2026-10-02/report.json:generic-api-key:176
+40f948c181bdb52750eabe865844b168e96af2e0:docs/1.0/at7-results/2026-10-02/report.json:generic-api-key:241
+40f948c181bdb52750eabe865844b168e96af2e0:docs/1.0/at7-results/2026-10-02/report.json:generic-api-key:279
+40f948c181bdb52750eabe865844b168e96af2e0:docs/1.0/at7-results/2026-10-02/report.json:generic-api-key:570
+40f948c181bdb52750eabe865844b168e96af2e0:docs/1.0/at7-results/2026-10-02/report.json:generic-api-key:733
+40f948c181bdb52750eabe865844b168e96af2e0:docs/1.0/at7-results/2026-10-02/report.json:generic-api-key:863
+40f948c181bdb52750eabe865844b168e96af2e0:docs/1.0/at7-results/2026-10-02/report.json:generic-api-key:977
+40f948c181bdb52750eabe865844b168e96af2e0:docs/1.0/at7-results/2026-10-02/report.json:generic-api-key:1010
+40f948c181bdb52750eabe865844b168e96af2e0:docs/1.0/at7-results/2026-10-02/report.json:generic-api-key:1250
+30cd0fc8a659631542cd849f0a9efaf3fa612882:packages/cli/test/init-backups.test.ts:generic-api-key:35
+379443f81524651fd6ac3711af730cbee11ab134:packages/cli/test/init-remove-safety.test.ts:generic-api-key:124
+a5efa306ccaa93b0fe086df70792bc3743b45a3c:packages/connector-claude/test/at7-attempt.test.ts:generic-api-key:19
+a5e4a8dff9024743580b12a13190bd5b45af2fc1:packages/connector-claude/test/at7-detect.test.ts:generic-api-key:17
+85654823216434cf1a163ae84a37df065c24b6c6:packages/connector-claude/test/at7-payloads.test.ts:generic-api-key:23
+57f8c0fd0da27a6b147d87b55c1d70de31895239:packages/connector-core/test/abandoned-temps.test.ts:generic-api-key:33
+57f8c0fd0da27a6b147d87b55c1d70de31895239:packages/connector-core/test/abandoned-temps.test.ts:generic-api-key:34
+8c827c9e85217e4c9bbbc67ea244d9fbcb6716c2:packages/connector-core/test/capture-losses.test.ts:aws-access-token:27
+6101237520b81ee67267e512a65bd8283bdb62c4:packages/connector-core/test/topic-base-word.test.ts:generic-api-key:64
+6101237520b81ee67267e512a65bd8283bdb62c4:packages/connector-core/test/topic-base-word.test.ts:generic-api-key:113
+6101237520b81ee67267e512a65bd8283bdb62c4:packages/connector-core/test/topic-base-word.test.ts:generic-api-key:241
+b330d93c4e21feb65c89dcfb803fac38e4ce6d1c:packages/connector-core/test/topic-record-marker.test.ts:generic-api-key:59
+0d8dd07aae5ecc45c42891c911ac1bbe622e449c:packages/server/test/live-location-privacy.test.ts:generic-api-key:42
+0ab7727701c8da565524b006f220e85e70232f01:packages/server/test/opted-out-world.ts:generic-api-key:46
+0ab7727701c8da565524b006f220e85e70232f01:packages/server/test/opted-out-world.ts:generic-api-key:47
+b330d93c4e21feb65c89dcfb803fac38e4ce6d1c:packages/server/test/opted-out-world.ts:generic-api-key:57
+8ce940fe804f59050749636fb8712ccb35cc0666:packages/server/test/passkeys.test.ts:generic-api-key:29
